@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+build/
+dist/
+/server.js
+
+# Local & server user data / backups
+/data/
+gittask-store*.json
+*.backup.json
+*.bak.json
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs, caches & OS files
+coverage/
+.DS_Store
+*.log
+.aistudio/

@@ -1,0 +1,16 @@
+services:
+  gittask:
+    build: .
+    container_name: gittask
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      DATA_DIR: /app/data
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - ./data:/app/data

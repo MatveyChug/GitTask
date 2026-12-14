@@ -1,0 +1,6 @@
+{
+  "name": "GitTask",
+  "description": "Минималистичный дашборд личной продуктивности и ежедневный планировщик задач в тёмной теме GitHub с тепловой картой активности за год.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
