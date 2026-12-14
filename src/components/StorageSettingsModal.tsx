@@ -70,14 +70,25 @@ export const StorageSettingsModal: React.FC<StorageSettingsModalProps> = ({
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
+  const wasOpenRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
-    if (!isOpen) return;
-    setModeError(null);
-    setGeoNotice(null);
-    setConfirmClear(false);
-    setConfirmReset(false);
-    setCityQuery('');
-    setCityResults([]);
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      return;
+    }
+
+    if (!wasOpenRef.current) {
+      wasOpenRef.current = true;
+      setModeError(null);
+      setGeoNotice(null);
+      setConfirmClear(false);
+      setConfirmReset(false);
+      setCityQuery('');
+      setCityResults([]);
+    }
 
     let cancelled = false;
     setServerProbe('checking');
@@ -89,7 +100,7 @@ export const StorageSettingsModal: React.FC<StorageSettingsModalProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -97,7 +108,7 @@ export const StorageSettingsModal: React.FC<StorageSettingsModalProps> = ({
       cancelled = true;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -148,7 +159,7 @@ export const StorageSettingsModal: React.FC<StorageSettingsModalProps> = ({
     try {
       const detected = await detectBrowserGeolocation(6000);
       if (!detected) {
-        setGeoNotice('Доступ к геопозиции не разрешён. Выберите город вручную ниже.');
+        setGeoNotice('Не удалось определить локацию автоматически. Выберите город вручную ниже.');
         return;
       }
       await onUpdateWeatherConfig({
@@ -157,7 +168,11 @@ export const StorageSettingsModal: React.FC<StorageSettingsModalProps> = ({
         lat: detected.lat,
         lon: detected.lon,
       });
-      setGeoNotice(`Локация обновлена: ${detected.city}`);
+      setGeoNotice(
+        detected.source === 'ip'
+          ? `Локация определена по IP: ${detected.city}`
+          : `Локация обновлена: ${detected.city}`
+      );
     } finally {
       setDetectingGeo(false);
     }

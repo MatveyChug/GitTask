@@ -545,7 +545,7 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
     try {
       const detected = await detectBrowserGeolocation(6000);
       if (!detected) {
-        setGeoNotice('Доступ к геопозиции не разрешён. Выберите город вручную.');
+        setGeoNotice('Не удалось определить локацию автоматически. Выберите город вручную.');
         return;
       }
       setWeatherConfig({
@@ -554,7 +554,11 @@ export const OnboardingWizardModal: React.FC<OnboardingWizardModalProps> = ({
         lat: detected.lat,
         lon: detected.lon,
       });
-      setGeoNotice(`Город определён: ${detected.city}`);
+      setGeoNotice(
+        detected.source === 'ip'
+          ? `Город определён по IP: ${detected.city}`
+          : `Город определён: ${detected.city}`
+      );
     } finally {
       setDetectingGeo(false);
     }

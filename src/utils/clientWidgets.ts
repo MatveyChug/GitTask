@@ -155,29 +155,157 @@ export async function reverseGeocodeCity(lat: number, lon: number): Promise<stri
   }
 }
 
-export function detectBrowserGeolocation(
+export interface DetectedGeolocation {
+  lat: number;
+  lon: number;
+  city: string;
+  source: 'browser' | 'ip';
+}
+
+async function fetchIpGeoFromIpWhoIs(): Promise<DetectedGeolocation | null> {
+  try {
+    const res = await fetch('https://ipwho.is/?lang=ru', {
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      success?: boolean;
+      latitude?: number;
+      longitude?: number;
+      city?: string;
+      region?: string;
+    };
+    if (data.success === false) return null;
+    const lat = Number(data.latitude);
+    const lon = Number(data.longitude);
+    if (
+      !Number.isFinite(lat) ||
+      lat < -90 ||
+      lat > 90 ||
+      !Number.isFinite(lon) ||
+      lon < -180 ||
+      lon > 180
+    ) {
+      return null;
+    }
+    const roundedLat = Math.round(lat * 10000) / 10000;
+    const roundedLon = Math.round(lon * 10000) / 10000;
+    const rawCity = (data.city || data.region || '').trim();
+    const city = rawCity
+      ? rawCity.slice(0, 60)
+      : await reverseGeocodeCity(roundedLat, roundedLon);
+    return {
+      lat: roundedLat,
+      lon: roundedLon,
+      city,
+      source: 'ip',
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchIpGeoFromGeoJs(): Promise<DetectedGeolocation | null> {
+  try {
+    const res = await fetch('https://get.geojs.io/v1/ip/geo.json', {
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      latitude?: string | number;
+      longitude?: string | number;
+      city?: string;
+      region?: string;
+    };
+    const lat = Number(data.latitude);
+    const lon = Number(data.longitude);
+    if (
+      !Number.isFinite(lat) ||
+      lat < -90 ||
+      lat > 90 ||
+      !Number.isFinite(lon) ||
+      lon < -180 ||
+      lon > 180
+    ) {
+      return null;
+    }
+    const roundedLat = Math.round(lat * 10000) / 10000;
+    const roundedLon = Math.round(lon * 10000) / 10000;
+    const rawCity = (data.city || data.region || '').trim();
+    const localized = await reverseGeocodeCity(roundedLat, roundedLon);
+    const city =
+      localized !== 'Моя геопозиция'
+        ? localized
+        : rawCity
+        ? rawCity.slice(0, 60)
+        : 'Моя геопозиция';
+    return {
+      lat: roundedLat,
+      lon: roundedLon,
+      city,
+      source: 'ip',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function detectIpGeolocation(): Promise<DetectedGeolocation | null> {
+  const fromIpWhoIs = await fetchIpGeoFromIpWhoIs();
+  if (fromIpWhoIs) return fromIpWhoIs;
+  return fetchIpGeoFromGeoJs();
+}
+
+export async function detectBrowserGeolocation(
   timeoutMs = 5500
-): Promise<{ lat: number; lon: number; city: string } | null> {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    return Promise.resolve(null);
+): Promise<DetectedGeolocation | null> {
+  const browserPos = await new Promise<{ lat: number; lon: number } | null>((resolve) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      resolve(null);
+      return;
+    }
+
+    let settled = false;
+    const finish = (val: { lat: number; lon: number } | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(guardTimer);
+      resolve(val);
+    };
+
+    const guardTimer = window.setTimeout(() => finish(null), timeoutMs + 500);
+
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          finish({
+            lat: Math.round(pos.coords.latitude * 10000) / 10000,
+            lon: Math.round(pos.coords.longitude * 10000) / 10000,
+          });
+        },
+        () => finish(null),
+        {
+          enableHighAccuracy: false,
+          timeout: timeoutMs,
+          maximumAge: 30 * 60 * 1000,
+        }
+      );
+    } catch {
+      finish(null);
+    }
+  });
+
+  if (browserPos) {
+    const city = await reverseGeocodeCity(browserPos.lat, browserPos.lon);
+    return {
+      lat: browserPos.lat,
+      lon: browserPos.lon,
+      city,
+      source: 'browser',
+    };
   }
 
-  return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = Math.round(pos.coords.latitude * 10000) / 10000;
-        const lon = Math.round(pos.coords.longitude * 10000) / 10000;
-        const city = await reverseGeocodeCity(lat, lon);
-        resolve({ lat, lon, city });
-      },
-      () => resolve(null),
-      {
-        enableHighAccuracy: false,
-        timeout: timeoutMs,
-        maximumAge: 30 * 60 * 1000,
-      }
-    );
-  });
+  return detectIpGeolocation();
 }
 
 export async function searchCityOpenMeteo(query: string): Promise<GeocodingCityResult[]> {

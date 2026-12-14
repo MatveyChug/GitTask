@@ -132,6 +132,12 @@ export default function App() {
   const saveTimerRef = useRef<number | null>(null);
   const localUnlockedInSessionRef = useRef(false);
   const autoOnboardingCheckedRef = useRef(false);
+  const modalOpenRef = useRef(false);
+  modalOpenRef.current = storageSettingsOpen || onboardingOpen;
+
+  const handleCloseStorageSettings = useCallback(() => {
+    setStorageSettingsOpen(false);
+  }, []);
 
   const showToast = useCallback((text: string, tone: 'success' | 'error' = 'success') => {
     setToast({ id: Date.now(), text, tone });
@@ -156,6 +162,12 @@ export default function App() {
         const since = options.incremental ? (revisionRef.current ?? undefined) : undefined;
         const res = await fetchServerStore(since);
         if (!res.unchanged) {
+          if (
+            options.incremental &&
+            (dirtyRef.current || savingInFlightRef.current || modalOpenRef.current)
+          ) {
+            return;
+          }
           storeRef.current = res.store;
           revisionRef.current = res.revision;
           dirtyRef.current = false;
@@ -414,7 +426,7 @@ export default function App() {
     if (storageMode !== 'server' || !authenticated) return;
 
     const syncNow = () => {
-      if (dirtyRef.current || savingInFlightRef.current) return;
+      if (dirtyRef.current || savingInFlightRef.current || modalOpenRef.current) return;
       void loadFromServer({ incremental: true, notifyOnUpdate: true });
     };
 
@@ -454,7 +466,7 @@ export default function App() {
 
   // Синхронизация сохранённой в store локации погоды (при загрузке с сервера)
   useEffect(() => {
-    if (store?.weatherLocation) {
+    if (store?.weatherLocation && !modalOpenRef.current) {
       setWeatherConfig(store.weatherLocation);
       saveWeatherPreference(store.weatherLocation);
     }
@@ -1351,7 +1363,7 @@ export default function App() {
           ...prev,
           weatherLocation: nextConfig,
         }),
-        { immediate: true }
+        { immediate: true, force: true }
       );
     }
     if (storageMode === 'local') {
@@ -1743,7 +1755,7 @@ export default function App() {
         storageMode={storageMode}
         syncStatus={syncStatus}
         weatherConfig={weatherConfig}
-        onClose={() => setStorageSettingsOpen(false)}
+        onClose={handleCloseStorageSettings}
         onSwitchStorageMode={handleSwitchStorageMode}
         onUpdateWeatherConfig={handleUpdateWeatherConfig}
         onExportJson={handleExportJson}
