@@ -1,4 +1,10 @@
 # GitTask
+<img width="1409" height="959" alt="image" src="https://github.com/user-attachments/assets/4a17b91e-0202-4fad-bbfe-ef6af340bde2" />
+<img width="1423" height="956" alt="image" src="https://github.com/user-attachments/assets/3c75860f-2bc5-4c68-b8fa-1400ab947dae" />
+<img width="1409" height="956" alt="image" src="https://github.com/user-attachments/assets/b19d2b83-4b98-4703-9f23-11285b5c7b01" />
+
+
+
 
 Минималистичная персональная панель продуктивности в космической OLED-эстетике: главный Bento-дашборд, карта активности в стиле GitHub, трекер привычек, обратный отсчёт целей, погода с почасовой кривой, курсы валют с графиками и быстрые ссылки.
 
